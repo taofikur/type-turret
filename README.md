@@ -7,15 +7,16 @@ A fun game to improve your typing speed. Enemies come with words. Type the word 
 ## How to play
 
 - 👀 Look at the word above an enemy.
-- ⌨️ Type the word. The glowing key below shows the next letter.
+- ⌨️ Type the word letter by letter.
 - 💥 Finish the word to destroy the enemy.
 - 🛡️ Don't let enemies reach your base, or you lose health.
 - 🔥 Type correct words in a row for bonus points!
 
 ## Controls
 
-- **Type or tap keys** — shoot
+- **Type keys** — shoot
 - **⌫ Backspace** — switch target
 - **Esc** — pause
+- **⛶ Full screen button** — play big
 
 That's it. Have fun — and type faster every game! 🚀
