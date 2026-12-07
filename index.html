@@ -143,7 +143,7 @@
       <div class="howto">
         <div class="step"><b>1 · Aim</b>Start typing any enemy's word — your turret locks on.</div>
         <div class="step"><b>2 · Fire</b>Every correct letter shoots. Finish the word to destroy it.</div>
-        <div class="step"><b>3 · Survive</b>Don't let them reach the base. <kbd>Esc</kbd> pauses, <kbd>M</kbd> mutes.</div>
+        <div class="step"><b>3 · Survive</b>Don't let them reach the base. <kbd>Esc</kbd> pauses · <kbd>⌫</kbd> switches target.</div>
       </div>
       <div class="diffrow" id="diffRow">
         <button class="diffbtn" data-diff="casual">🙂 Casual</button>
@@ -188,7 +188,7 @@
   </div>
 
   <footer class="hints">
-    <kbd>Esc</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> sound · <kbd>Enter</kbd> start/retry ·
+    <kbd>Esc</kbd> pause · <kbd>⌫</kbd> switch target · <kbd>M</kbd> sound (menus) · <kbd>Enter</kbd> start/retry ·
     Longer words = more points · Brutes (orange) hit the base twice as hard!
   </footer>
 </div>
@@ -242,10 +242,10 @@ const POOLS = {
 };
 const bags = {};
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [a[i],a[j]]=[a[j],a[i]]; } return a; }
-function nextWord(kind, taken){
+function nextWord(kind, taken, takenFirst = new Set()){
   if(!bags[kind] || !bags[kind].length) bags[kind] = shuffle([...POOLS[kind]]);
   let w = bags[kind].pop(), guard = 0;
-  while(taken.has(w) && guard++ < 30){
+  while((taken.has(w) || takenFirst.has(w[0])) && guard++ < 40){
     if(!bags[kind].length) bags[kind] = shuffle([...POOLS[kind]]);
     w = bags[kind].pop();
   }
@@ -366,8 +366,9 @@ function pickKind(){
 }
 function makeEnemy(kind, xFracOrPx){
   const taken = new Set(enemies.map(e => e.word));
+  const takenFirst = new Set(enemies.map(e => e.word[0]));   // no two live enemies share a starting letter
   const kindWord = kind === 'scout' ? 'short' : kind === 'brute' ? 'long' : (Math.random() < 0.7 ? 'mid' : 'short');
-  const word = nextWord(kindWord, taken);
+  const word = nextWord(kindWord, taken, takenFirst);
   const cfg = KINDS[kind];
   const gy = groundY();
   const y = 84 + Math.random() * Math.max(30, (gy - 130));
@@ -444,31 +445,47 @@ function showBanner(main, sub){
 }
 
 // ---------- typing ----------
+// `typed` is the STRING of correct letters entered for the current target;
+// its .length is the progress. It must grow by appending the character (typed += ch),
+// never with typed++ — ++ would turn the string into a number and break everything.
+function acceptTypedChar(ch){
+  typed += ch; correctChars++; typedChars++;
+  desiredAngle = Math.atan2(target.y - turretPos().y, target.x - turretPos().x);
+  fireProjectile(target);
+  target.flash = 0.09;
+  sfx.shoot(typed.length);
+  if(typed.length === target.word.length){
+    const t = target; typed = ''; target = null;
+    killEnemy(t);
+  }
+}
+function nearestEnemyStartingWith(ch, exclude){
+  const cands = enemies.filter(e => !e.dead && e !== exclude && e.word[0] === ch)
+                       .sort((a, b) => a.x - b.x);
+  return cands[0] || null;
+}
 function handleChar(ch){
   if(state !== 'playing') return;
   ensureAudio();
-  if(!target || target.dead){
-    typed = '';
-    const cands = enemies.filter(e => e.word[0] === ch).sort((a, b) => a.x - b.x);
-    target = cands[0] || null;
-    if(!target){ sfx.error(); return; }   // no enemy starts with this letter: friendly no-op
-  }
-  if(ch === target.word[typed.length]){
-    typed++; correctChars++; typedChars++;
-    desiredAngle = Math.atan2(target.y - turretPos().y, target.x - turretPos().x);
-    fireProjectile(target);
-    target.flash = 0.09;
-    sfx.shoot(typed.length);
-    if(typed.length === target.word.length){
-      const t = target; typed = ''; target = null;
-      killEnemy(t);
+  if(target && !target.dead && ch === target.word[typed.length]){
+    acceptTypedChar(ch);
+  } else {
+    // No lock yet, or this letter doesn't continue the current word:
+    // starting another enemy's word switches the lock to that enemy.
+    const nextTarget = nearestEnemyStartingWith(ch, target);
+    if(nextTarget){
+      target = nextTarget; typed = '';
+      acceptTypedChar(ch);
+    } else if(target && !target.dead){
+      typedChars++; streak = 0; comboMult = 1; targetFlash = 0.18;
+      sfx.error();
+      ui.promptBar.classList.remove('shake'); void ui.promptBar.offsetWidth; ui.promptBar.classList.add('shake');
+      updateHUD();
+    } else {
+      // Nothing locked and no enemy starts with this letter: friendly no-op.
+      sfx.error();
       return;
     }
-  } else {
-    typedChars++; streak = 0; comboMult = 1; targetFlash = 0.18;
-    sfx.error();
-    ui.promptBar.classList.remove('shake'); void ui.promptBar.offsetWidth; ui.promptBar.classList.add('shake');
-    updateHUD();
   }
   updatePrompt();
 }
@@ -518,6 +535,7 @@ function startGame(){
   spawnTimer = 0.7; shake = 0; redFlash = 0; muzzle = 0; recoil = 0; targetFlash = 0;
   aimAngle = -0.35; desiredAngle = -0.35;
   state = 'playing';
+  if(document.activeElement) document.activeElement.blur();   // so Enter/Space can't re-trigger buttons mid-game
   ui.menu.classList.add('hidden'); ui.pause.classList.add('hidden'); ui.over.classList.add('hidden');
   showBanner('WAVE 1', 'TYPE THE WORDS TO FIRE!');
   updateHUD(); updatePrompt();
@@ -911,9 +929,13 @@ window.addEventListener('resize', resize);
 // ---------- input ----------
 document.addEventListener('keydown', e => {
   const k = e.key;
-  if([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
-  if(k === 'm' || k === 'M'){ toggleMute(); return; }
-  if(k === 'Escape' || k === 'p' || k === 'P'){
+  if([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(k)) e.preventDefault();
+  if(k === 'Backspace'){
+    // Unlock the current target so the next letter starts a fresh word.
+    if(state === 'playing'){ typed = ''; target = null; updatePrompt(); }
+    return;
+  }
+  if(k === 'Escape'){
     if(state === 'playing' || state === 'paused'){ ensureAudio(); sfx.click(); togglePause(); }
     return;
   }
@@ -922,8 +944,14 @@ document.addEventListener('keydown', e => {
     else if(state === 'paused'){ togglePause(false); }
     return;
   }
-  if((k === 'r' || k === 'R') && state === 'gameover'){ startGame(); return; }
-  if(/^[a-zA-Z]$/.test(k) && !e.repeat) handleChar(k.toLowerCase());
+  if(/^[a-zA-Z]$/.test(k) && !e.repeat){
+    const ch = k.toLowerCase();
+    // While playing, EVERY letter types — including M and P, which appear in words.
+    if(state === 'playing'){ handleChar(ch); return; }
+    if(ch === 'm'){ ensureAudio(); toggleMute(); return; }
+    if(ch === 'p' && state === 'paused'){ ensureAudio(); sfx.click(); togglePause(false); return; }
+    if(ch === 'r' && state === 'gameover'){ startGame(); return; }
+  }
 });
 document.addEventListener('visibilitychange', () => {
   if(document.hidden && state === 'playing') togglePause(true);

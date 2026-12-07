@@ -13,7 +13,8 @@ Defend your base on the left side of the screen for as long as you can. The game
 1. Enemies walk toward your base with a word above their head.
 2. Start typing any enemy's word — your turret locks onto the matching enemy closest to your base.
 3. **Every correct letter fires a shot.** Type the complete word to destroy that enemy.
-4. Typing a **wrong letter** fires nothing, breaks your combo streak, and lowers your accuracy — so accuracy beats panic.
+4. **Switch targets anytime:** just start typing another enemy's word — its first letter moves your lock. Press `⌫ Backspace` to unlock. No two enemies share the same starting letter, so your first letter always picks the right one.
+5. Typing a **wrong letter** fires nothing, breaks your combo streak, and lowers your accuracy — so accuracy beats panic.
 
 ### 💥 Taking damage
 - If an enemy reaches your base, it crashes in and damages it:
@@ -33,9 +34,10 @@ Each wave brings **faster and more numerous** enemies. Later waves introduce fas
 ### 🎮 Controls
 | Key | Action |
 |-----|--------|
-| `A`–`Z` | Type enemy words to shoot |
-| `Esc` / `P` | Pause / resume |
-| `M` | Sound on / off |
+| `A`–`Z` | Type enemy words to shoot (every letter types — including `M` and `P`) |
+| `⌫ Backspace` | Unlock current target / switch target |
+| `Esc` | Pause / resume |
+| `M` | Sound on / off (in menus — during play, use the 🔊 button) |
 | `Enter` | Start game / retry |
 | `R` | Retry (on game-over screen) |
 
