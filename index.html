@@ -18,7 +18,8 @@
     radial-gradient(1100px 600px at 80% -10%, #16235c55, transparent 60%),
     radial-gradient(900px 500px at 0% 110%, #3b076455, transparent 60%),
     var(--bg)}
-  .wrap{max-width:1080px;margin:0 auto;padding:18px 16px 30px}
+  .wrap{width:min(1260px,100%);margin-inline:auto;padding:20px clamp(16px,3vw,36px) 34px}
+  @media(min-width:1550px){ .wrap{width:min(1420px,100%)} }
 
   /* ---------- top bar ---------- */
   .topbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
@@ -44,7 +45,7 @@
 
   /* ---------- stage ---------- */
   .stage{position:relative;border:1px solid var(--line);border-radius:16px;overflow:hidden;
-    aspect-ratio:16/9;max-height:64vh;background:#0a0f22;box-shadow:0 20px 60px #0009}
+    aspect-ratio:16/9;max-height:70vh;background:#0a0f22;box-shadow:0 20px 60px #0009}
   canvas#game{display:block;width:100%;height:100%}
 
   #waveBanner{position:absolute;left:0;right:0;top:34%;text-align:center;pointer-events:none;
@@ -101,6 +102,28 @@
   #promptWord .err{animation:shake .18s}
   @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
   .promptbar.shake{animation:shake .18s}
+  .stat .subgoal{font-size:11px;color:var(--dim);font-weight:600;margin-top:1px;white-space:nowrap}
+  #nextKey{margin-left:auto;flex:none;background:#3a2f05;border:1px solid var(--yellow);color:var(--yellow);
+    font-weight:800;font-size:13px;border-radius:999px;padding:5px 14px;display:none}
+  #nextKey.show{display:inline-block}
+  .tbadge{display:inline-block;background:#13244d;border:1px solid var(--cyan);color:#a5f3fc;font-size:12px;
+    font-weight:800;letter-spacing:1.5px;border-radius:999px;padding:5px 16px;margin-bottom:12px}
+  .diffdesc{color:var(--dim);font-size:13px;min-height:18px;margin:-4px 0 14px}
+  .tipbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 18px;
+    font-size:14px;color:var(--text);max-width:540px;margin-bottom:18px}
+  .keyboard{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 14px 10px}
+  .kb-row{display:flex;justify-content:center;gap:6px;margin-bottom:6px}
+  .keyboard .key{position:relative;flex:1 1 0;max-width:54px;height:46px;border-radius:9px;border:1px solid var(--line);
+    border-bottom-width:3px;background:linear-gradient(180deg,#1a2650,#101a36);color:var(--text);
+    font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  .keyboard .key:hover{border-color:var(--cyan)}
+  .keyboard .key.home::after{content:'';position:absolute;left:50%;bottom:5px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--dim)}
+  .keyboard .key.next{background:linear-gradient(180deg,#fde047,#facc15);color:#231a00;border-color:#fde047;animation:keypulse .7s ease-in-out infinite alternate}
+  @keyframes keypulse{from{transform:scale(1)}to{transform:scale(1.09)}}
+  .keyboard .key.hit{background:linear-gradient(180deg,#4ade80,#22c55e);color:#052e12;border-color:#4ade80}
+  .keyboard .key.miss{background:linear-gradient(180deg,#f87171,#ef4444);color:#2b0505;border-color:#f87171}
+  .kbhint{text-align:center;color:var(--dim);font-size:12.5px;padding:4px 0 2px}
+  .kbhint b{color:var(--yellow)}
 
   footer.hints{margin-top:12px;color:var(--dim);font-size:12.5px;text-align:center}
   footer.hints kbd{background:#1c2749;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font-family:inherit;color:#fff;font-size:11px}
@@ -109,6 +132,7 @@
     .stats{grid-template-columns:repeat(3,1fr)}
     .stage{aspect-ratio:auto;height:430px;max-height:none}
     #promptWord{font-size:19px}
+    .keyboard .key{height:40px;font-size:13px}
     .finalstats{grid-template-columns:repeat(2,1fr)}
   }
 </style>
@@ -128,7 +152,7 @@
     <div class="stat"><div class="label">WAVE</div><div class="value" id="waveVal">1</div></div>
     <div class="stat"><div class="label">BASE <small id="hpText">10/10</small></div><div class="hpbar"><div id="hpFill"></div></div></div>
     <div class="stat"><div class="label">COMBO</div><div class="value" id="comboVal">×1</div></div>
-    <div class="stat"><div class="label">WPM</div><div class="value" id="wpmVal">0</div></div>
+    <div class="stat"><div class="label">SPEED</div><div class="value" id="wpmVal">0</div><div class="subgoal" id="goalVal">Goal: 25 wpm 🎯</div></div>
     <div class="stat"><div class="label">ACCURACY</div><div class="value" id="accVal">100%</div></div>
   </div>
 
@@ -138,27 +162,29 @@
 
     <!-- MENU -->
     <div class="overlay" id="menuOverlay">
+      <span class="tbadge">🏫 TYPING IMPROVEMENT GAME</span>
       <h1><span class="a">TYPE</span> <span class="b">TURRET</span></h1>
-      <p class="tagline">Enemies are marching on your base — each one carrying a word.<br>Type the word to blast them before they get through!</p>
+      <p class="tagline">A fun game to improve your typing speed.<br>Enemies carry words — type each word to shoot them down!</p>
       <div class="howto">
-        <div class="step"><b>1 · Aim</b>Start typing any enemy's word — your turret locks on.</div>
-        <div class="step"><b>2 · Fire</b>Every correct letter shoots. Finish the word to destroy it.</div>
-        <div class="step"><b>3 · Survive</b>Don't let them reach the base. <kbd>Esc</kbd> pauses · <kbd>⌫</kbd> switches target.</div>
+        <div class="step"><b>1 · 👀 Look</b>Find the word above an enemy. The next key glows below.</div>
+        <div class="step"><b>2 · ⌨️ Type</b>Type the word letter by letter. Each correct letter fires!</div>
+        <div class="step"><b>3 · 🚀 Improve</b>Type fast + correct = higher score. Guard your base!</div>
       </div>
       <div class="diffrow" id="diffRow">
-        <button class="diffbtn" data-diff="casual">🙂 Casual</button>
-        <button class="diffbtn sel" data-diff="normal">⚔️ Normal</button>
-        <button class="diffbtn" data-diff="insane">💀 Insane</button>
+        <button class="diffbtn" data-diff="casual">🙂 Beginner</button>
+        <button class="diffbtn sel" data-diff="normal">⚔️ Intermediate</button>
+        <button class="diffbtn" data-diff="insane">💀 Pro</button>
       </div>
-      <button class="bigbtn" id="startBtn">▶ START DEFENDING</button>
+      <div class="diffdesc" id="diffDesc">Medium speed — great for building your typing speed.</div>
+      <button class="bigbtn" id="startBtn">▶ START GAME</button>
       <div class="bestline" id="menuBest"></div>
-      <p class="kbnote">⌨️ Best played with a physical keyboard · press <kbd>Enter</kbd> to start</p>
+      <p class="kbnote">⌨️ Type on your real keyboard, or tap the keys below · press <kbd>Enter</kbd> to start</p>
     </div>
 
     <!-- PAUSE -->
     <div class="overlay hidden" id="pauseOverlay">
       <h2>⏸️ PAUSED</h2>
-      <p class="tagline">The horde waits for no one… well, except now.</p>
+      <p class="tagline">Take a breath 😊 The game is waiting for you.</p>
       <div style="height:14px"></div>
       <button class="bigbtn" id="resumeBtn">▶ RESUME</button>
       <button class="ghostbtn" id="restartBtn1">Restart game</button>
@@ -166,30 +192,39 @@
 
     <!-- GAME OVER -->
     <div class="overlay hidden" id="overOverlay">
-      <h2 style="color:var(--red)">💥 BASE DESTROYED</h2>
+      <h2>💪 Nice Practice!</h2>
+      <p class="tagline">Your base got hit — but your typing got better. Every game makes you faster!</p>
       <div><span id="newBest">★ NEW BEST SCORE ★</span></div>
       <div class="finalstats">
-        <div class="cell"><div class="l">FINAL SCORE</div><div class="v" id="fsScore">0</div></div>
+        <div class="cell"><div class="l">SCORE</div><div class="v" id="fsScore">0</div></div>
         <div class="cell"><div class="l">WAVE REACHED</div><div class="v" id="fsWave">1</div></div>
-        <div class="cell"><div class="l">ENEMIES DOWN</div><div class="v" id="fsKills">0</div></div>
-        <div class="cell"><div class="l">TOP SPEED</div><div class="v" id="fsWpm">0 <small style="font-size:13px;color:var(--dim)">wpm</small></div></div>
-        <div class="cell"><div class="l">ACCURACY</div><div class="v" id="fsAcc">100%</div></div>
-        <div class="cell"><div class="l">BEST STREAK</div><div class="v" id="fsStreak">0</div></div>
+        <div class="cell"><div class="l">WORDS DONE</div><div class="v" id="fsKills">0</div></div>
+        <div class="cell"><div class="l">YOUR SPEED</div><div class="v" id="fsWpm">0 <small style="font-size:13px;color:var(--dim)">wpm</small></div></div>
+        <div class="cell"><div class="l">CORRECT %</div><div class="v" id="fsAcc">100%</div></div>
+        <div class="cell"><div class="l">BEST STREAK 🔥</div><div class="v" id="fsStreak">0</div></div>
       </div>
+      <div class="tipbox" id="overTip"></div>
       <button class="bigbtn" id="restartBtn2">↻ PLAY AGAIN</button>
-      <button class="ghostbtn" id="menuBtn">Back to menu</button>
-      <p class="kbnote">press <kbd>Enter</kbd> or <kbd>R</kbd> to retry instantly</p>
+      <button class="ghostbtn" id="menuBtn">⬆ Change level</button>
+      <p class="kbnote">Press <kbd>Enter</kbd> to play again right away</p>
     </div>
   </div>
 
   <div class="promptbar" id="promptBar">
-    <span class="plabel">TARGET</span>
+    <span class="plabel">TYPE THIS WORD</span>
     <span id="promptWord">Start typing any word above an enemy…</span>
+    <span id="nextKey"></span>
+  </div>
+
+  <div class="keyboard" id="keyboard" aria-label="On-screen typing keyboard">
+    <div class="kb-row" data-row="0"></div>
+    <div class="kb-row" data-row="1"></div>
+    <div class="kb-row" data-row="2"></div>
+    <div class="kbhint">⌨️ The <b>glowing yellow key</b> is the next letter to press. You can tap these keys too!</div>
   </div>
 
   <footer class="hints">
-    <kbd>Esc</kbd> pause · <kbd>⌫</kbd> switch target · <kbd>M</kbd> sound (menus) · <kbd>Enter</kbd> start/retry ·
-    Longer words = more points · Brutes (orange) hit the base twice as hard!
+    <kbd>Esc</kbd> pause · <kbd>⌫</kbd> switch word · Type or tap the keys below · Longer words = more points!
   </footer>
 </div>
 
@@ -208,12 +243,13 @@ const stage = document.getElementById('stage');
 const $ = id => document.getElementById(id);
 const ui = {
   score: $('scoreVal'), wave: $('waveVal'), hpText: $('hpText'), hpFill: $('hpFill'),
-  combo: $('comboVal'), wpm: $('wpmVal'), acc: $('accVal'),
-  promptBar: $('promptBar'), promptWord: $('promptWord'),
+  combo: $('comboVal'), wpm: $('wpmVal'), acc: $('accVal'), goalVal: $('goalVal'),
+  promptBar: $('promptBar'), promptWord: $('promptWord'), nextKey: $('nextKey'),
   menu: $('menuOverlay'), pause: $('pauseOverlay'), over: $('overOverlay'),
-  banner: $('waveBanner'), menuBest: $('menuBest'),
+  banner: $('waveBanner'), menuBest: $('menuBest'), diffDesc: $('diffDesc'),
   fsScore: $('fsScore'), fsWave: $('fsWave'), fsKills: $('fsKills'),
   fsWpm: $('fsWpm'), fsAcc: $('fsAcc'), fsStreak: $('fsStreak'), newBest: $('newBest'),
+  overTip: $('overTip'),
   muteBtn: $('muteBtn'),
 };
 
@@ -263,6 +299,16 @@ const KINDS = {
   normal: { r: 24, speedMul: 1.0,  dmg: 1, bonus: 0,  color: '#f472b6', dark: '#4d1230', font: 16 },
   brute:  { r: 35, speedMul: 0.55, dmg: 2, bonus: 50, color: '#fb923c', dark: '#52260a', font: 18 },
 };
+
+// Beginner-friendly goals & level descriptions (speed in words per minute)
+const GOALS = { casual: 15, normal: 25, insane: 40 };
+const DIFF_DESC = {
+  casual: 'Slow enemies — perfect for learning where the keys are.',
+  normal: 'Medium speed — great for building your typing speed.',
+  insane: 'Fast enemies — a real challenge for typing pros!',
+};
+let goalShown = false;
+const keyEls = {};
 
 // ---------- state ----------
 let W = 960, H = 540, DPR = 1;
@@ -450,6 +496,7 @@ function showBanner(main, sub){
 // never with typed++ — ++ would turn the string into a number and break everything.
 function acceptTypedChar(ch){
   typed += ch; correctChars++; typedChars++;
+  flashKey(ch, 'hit');
   desiredAngle = Math.atan2(target.y - turretPos().y, target.x - turretPos().x);
   fireProjectile(target);
   target.flash = 0.09;
@@ -478,6 +525,7 @@ function handleChar(ch){
       acceptTypedChar(ch);
     } else if(target && !target.dead){
       typedChars++; streak = 0; comboMult = 1; targetFlash = 0.18;
+      flashKey(ch, 'miss');
       sfx.error();
       ui.promptBar.classList.remove('shake'); void ui.promptBar.offsetWidth; ui.promptBar.classList.add('shake');
       updateHUD();
@@ -495,6 +543,10 @@ function currentWpm(){
   if(activeTime <= 2) return 0;
   return (correctChars / 5) / (activeTime / 60);
 }
+function updateGoal(){
+  ui.goalVal.textContent = 'Goal: ' + GOALS[currentDiff] + ' wpm 🎯';
+  ui.diffDesc.textContent = DIFF_DESC[currentDiff];
+}
 function updateHUD(){
   ui.score.textContent = score.toLocaleString();
   ui.wave.textContent = wave;
@@ -508,12 +560,32 @@ function updateHUD(){
   const wpm = Math.round(currentWpm());
   ui.wpm.textContent = wpm;
   if(wpm > peakWpm) peakWpm = wpm;
+  if(state === 'playing' && !goalShown && wpm >= GOALS[currentDiff]){
+    goalShown = true;
+    showBanner('🎯 GOAL REACHED!', GOALS[currentDiff] + ' WPM — AMAZING!');
+    sfx.wave();
+  }
   ui.acc.textContent = typedChars ? Math.round(correctChars / typedChars * 100) + '%' : '100%';
 }
+function nextCharNeeded(){
+  return (state === 'playing' && target && !target.dead) ? target.word[typed.length] : null;
+}
+function updateKeyboard(){
+  const n = nextCharNeeded();
+  for(const ch in keyEls) keyEls[ch].classList.toggle('next', ch === n);
+  if(n){ ui.nextKey.textContent = 'Next key: ' + n.toUpperCase(); ui.nextKey.classList.add('show'); }
+  else ui.nextKey.classList.remove('show');
+}
+function flashKey(ch, cls){
+  const el = keyEls[ch]; if(!el) return;
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), 230);
+}
 function updatePrompt(){
+  updateKeyboard();
   if(state !== 'playing' || !target || target.dead){
     ui.promptWord.innerHTML = state === 'playing'
-      ? '<span style="font-size:16px">Start typing any word above an enemy…</span>' : '';
+      ? '<span style="font-size:16px">Pick a word and start typing… the next key glows below 👇</span>' : '';
     return;
   }
   let html = '';
@@ -531,7 +603,8 @@ function startGame(){
   target = null; typed = '';
   score = 0; wave = 1; kills = 0; killsThisWave = 0;
   baseHP = maxHP; streak = 0; bestStreak = 0; comboMult = 1;
-  correctChars = 0; typedChars = 0; activeTime = 0; peakWpm = 0;
+  correctChars = 0; typedChars = 0; activeTime = 0; peakWpm = 0; goalShown = false;
+  updateGoal();
   spawnTimer = 0.7; shake = 0; redFlash = 0; muzzle = 0; recoil = 0; targetFlash = 0;
   aimAngle = -0.35; desiredAngle = -0.35;
   state = 'playing';
@@ -556,7 +629,14 @@ function gameOver(){
   ui.fsWpm.innerHTML = Math.round(peakWpm) + ' <small style="font-size:13px;color:var(--dim)">wpm</small>';
   ui.fsAcc.textContent = typedChars ? Math.round(correctChars / typedChars * 100) + '%' : '100%';
   ui.fsStreak.textContent = bestStreak;
+  const goal = GOALS[currentDiff];
+  const accPct = typedChars ? Math.round(correctChars / typedChars * 100) : 100;
+  if(score === 0) ui.overTip.textContent = '💡 Tip: Pick ONE word and type it slowly. Watch the glowing key below!';
+  else if(accPct < 85) ui.overTip.textContent = '💡 Tip: Slow down a little. Correct letters first — speed comes after!';
+  else if(peakWpm < goal) ui.overTip.textContent = `💡 Tip: Rest your fingers on A S D F · J K L and practice a little every day. Reach ${goal} wpm!`;
+  else ui.overTip.textContent = '🌟 Amazing! You reached the speed goal. Try the next level!';
   ui.newBest.classList.toggle('show', isBest);
+  updatePrompt();
   setTimeout(() => { if(state === 'gameover') ui.over.classList.remove('hidden'); }, 850);
 }
 function togglePause(force){
@@ -958,6 +1038,27 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('blur', () => { if(state === 'playing') togglePause(true); });
 
+// ---------- on-screen keyboard (beginner helper: glows the next key, tappable) ----------
+(function buildKeyboard(){
+  const rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+  document.querySelectorAll('.kb-row').forEach((rowEl, r) => {
+    for(const ch of rows[r]){
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'key' + ((ch === 'f' || ch === 'j') ? ' home' : '');   // F/J bumps = home-row guides
+      b.textContent = ch.toUpperCase();
+      b.dataset.key = ch;
+      b.setAttribute('aria-label', 'Type letter ' + ch.toUpperCase());
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault();   // don't steal focus from the real keyboard
+        if(state === 'playing') handleChar(ch);
+      });
+      rowEl.appendChild(b);
+      keyEls[ch] = b;
+    }
+  });
+})();
+
 // ---------- buttons ----------
 function toggleMute(){
   muted = !muted;
@@ -975,6 +1076,7 @@ document.querySelectorAll('.diffbtn').forEach(btn => {
     ensureAudio(); sfx.click();
     currentDiff = btn.dataset.diff;
     document.querySelectorAll('.diffbtn').forEach(b => b.classList.toggle('sel', b === btn));
+    updateGoal();
     if(state === 'gameover') showMenu();
   });
 });
@@ -987,6 +1089,7 @@ streak = 0; bestStreak = 0; comboMult = 1;
 correctChars = 0; typedChars = 0; activeTime = 0; peakWpm = 0;
 initAmbient();
 showMenuBest();
+updateGoal();
 updateHUD();
 requestAnimationFrame(frame);
 </script>
