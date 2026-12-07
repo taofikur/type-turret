@@ -114,16 +114,19 @@
   .promptbar{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;
     padding:11px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:14px;min-height:52px}
   .promptbar .plabel{font-size:10px;letter-spacing:1.6px;color:var(--dim);font-weight:800;white-space:nowrap}
-  #promptWord{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:24px;font-weight:800;letter-spacing:2px;color:var(--dim)}
-  #promptWord .done{color:var(--green)}
-  #promptWord .next{color:#fff;text-decoration:underline;text-decoration-color:var(--cyan);text-decoration-thickness:3px;text-underline-offset:5px}
+  #promptWord,#fsPromptWord{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:24px;font-weight:800;letter-spacing:2px;color:var(--dim)}
+  #promptWord .done,#fsPromptWord .done{color:var(--green)}
+  #promptWord .next,#fsPromptWord .next{color:#fff;text-decoration:underline;text-decoration-color:var(--cyan);text-decoration-thickness:3px;text-underline-offset:5px}
   #promptWord .err{animation:shake .18s}
   @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
   .promptbar.shake{animation:shake .18s}
   .stat .subgoal{font-size:11px;color:var(--dim);font-weight:600;margin-top:1px;white-space:nowrap}
-  #nextKey{margin-left:auto;flex:none;background:#3a2f05;border:1px solid var(--yellow);color:var(--yellow);
+  #nextKey,#fsNextKey{margin-left:auto;flex:none;background:#3a2f05;border:1px solid var(--yellow);color:var(--yellow);
     font-weight:800;font-size:13px;border-radius:999px;padding:5px 14px;display:none}
-  #nextKey.show{display:inline-block}
+  #nextKey.show,#fsNextKey.show{display:inline-block}
+  .fs-prompt{display:none}
+  .stage:fullscreen .fs-prompt,.stage.pseudo-fs .fs-prompt{display:flex;position:absolute;left:50%;transform:translateX(-50%);
+    bottom:12px;width:min(92%,720px);z-index:30;margin-top:0}
   .tbadge{display:inline-block;background:#13244d;border:1px solid var(--cyan);color:#a5f3fc;font-size:12px;
     font-weight:800;letter-spacing:1.5px;border-radius:999px;padding:5px 16px;margin-bottom:12px}
   .diffdesc{color:var(--dim);font-size:13px;min-height:18px;margin:-4px 0 14px}
@@ -214,6 +217,11 @@
     <button id="fsBtn" class="fbtn" aria-label="Enter full screen" title="Full screen">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
     </button>
+    <div class="promptbar fs-prompt" id="fsPromptBar">
+      <span class="plabel">TYPE THIS WORD</span>
+      <span id="fsPromptWord">Start typing any word above an enemy…</span>
+      <span id="fsNextKey"></span>
+    </div>
   </div>
 
   <div class="promptbar" id="promptBar">
@@ -252,6 +260,7 @@ const ui = {
   score: $('scoreVal'), wave: $('waveVal'), hpText: $('hpText'), hpFill: $('hpFill'),
   combo: $('comboVal'), wpm: $('wpmVal'), acc: $('accVal'), goalVal: $('goalVal'),
   promptBar: $('promptBar'), promptWord: $('promptWord'), nextKey: $('nextKey'),
+  fsPromptWord: $('fsPromptWord'), fsNextKey: $('fsNextKey'),
   menu: $('menuOverlay'), pause: $('pauseOverlay'), over: $('overOverlay'),
   banner: $('waveBanner'), menuBest: $('menuBest'), diffDesc: $('diffDesc'),
   fsScore: $('fsScore'), fsWave: $('fsWave'), fsKills: $('fsKills'),
@@ -573,22 +582,29 @@ function updateHUD(){
 }
 function updateNextKey(){
   const n = (state === 'playing' && target && !target.dead) ? target.word[typed.length] : null;
-  if(n){ ui.nextKey.textContent = 'Next key: ' + n.toUpperCase(); ui.nextKey.classList.add('show'); }
-  else ui.nextKey.classList.remove('show');
+  if(n){
+    const t = 'Next key: ' + n.toUpperCase();
+    ui.nextKey.textContent = t; ui.nextKey.classList.add('show');
+    ui.fsNextKey.textContent = t; ui.fsNextKey.classList.add('show');
+  } else {
+    ui.nextKey.classList.remove('show');
+    ui.fsNextKey.classList.remove('show');
+  }
 }
 function updatePrompt(){
   updateNextKey();
+  let html;
   if(state !== 'playing' || !target || target.dead){
-    ui.promptWord.innerHTML = state === 'playing'
-      ? '<span style="font-size:16px">Pick a word and start typing…</span>' : '';
-    return;
-  }
-  let html = '';
-  for(let i = 0; i < target.word.length; i++){
-    const cls = i < typed.length ? 'done' : i === typed.length ? 'next' : '';
-    html += `<span class="${cls}">${target.word[i]}</span>`;
+    html = state === 'playing' ? '<span style="font-size:16px">Pick a word and start typing…</span>' : '';
+  } else {
+    html = '';
+    for(let i = 0; i < target.word.length; i++){
+      const cls = i < typed.length ? 'done' : i === typed.length ? 'next' : '';
+      html += `<span class="${cls}">${target.word[i]}</span>`;
+    }
   }
   ui.promptWord.innerHTML = html;
+  ui.fsPromptWord.innerHTML = html;
 }
 
 // ---------- game flow ----------
