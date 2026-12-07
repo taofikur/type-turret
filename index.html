@@ -425,6 +425,22 @@ function pickKind(){
   if(r < bruteC + scoutC) return 'scout';
   return 'normal';
 }
+function topLimit(){
+  // In full screen the TYPE THIS WORD bar sits at the top (~64px incl. margin):
+  // enemies (and their word pills) must stay below it.
+  return (document.fullscreenElement || stage.classList.contains('pseudo-fs')) ? 78 : 0;
+}
+function minEnemyY(r){
+  // enemy centre must stay below topLimit, with room above for its word pill
+  return topLimit() + r + 60;
+}
+function clampEnemiesBelowTopBar(){
+  if(!document.fullscreenElement && !stage.classList.contains('pseudo-fs')) return;
+  for(const e of enemies){
+    const minY = minEnemyY(e.r);
+    if(e.y < minY) e.y = minY;
+  }
+}
 function makeEnemy(kind, xFracOrPx){
   const taken = new Set(enemies.map(e => e.word));
   const takenFirst = new Set(enemies.map(e => e.word[0]));   // no two live enemies share a starting letter
@@ -432,7 +448,8 @@ function makeEnemy(kind, xFracOrPx){
   const word = nextWord(kindWord, taken, takenFirst);
   const cfg = KINDS[kind];
   const gy = groundY();
-  const y = 84 + Math.random() * Math.max(30, (gy - 130));
+  const minY = minEnemyY(cfg.r);
+  const y = minY + Math.random() * Math.max(24, (gy - 64) - minY);
   const speed = Math.max(38, W * 0.075) * DIFFS[currentDiff].speed * cfg.speedMul * waveSpeedMul() * (0.9 + Math.random() * 0.25);
   return { kind, word, x: xFracOrPx !== undefined ? xFracOrPx : W + 70, y, r: cfg.r,
            speed, dmg: cfg.dmg, bonus: cfg.bonus, phase: Math.random() * 6.28, flash: 0, dead: false };
@@ -1064,6 +1081,7 @@ function syncFsBtn(){
 function enterPseudo(){
   stage.classList.add('pseudo-fs');
   document.body.classList.add('pseudo-locked');
+  clampEnemiesBelowTopBar();
   syncFsBtn(); resize();
 }
 function exitPseudo(){
@@ -1101,6 +1119,7 @@ document.addEventListener('fullscreenchange', () => {
     stage.classList.remove('pseudo-fs');            // native arrived late: drop the fallback
     document.body.classList.remove('pseudo-locked');
   }
+  clampEnemiesBelowTopBar();
   syncFsBtn(); resize();
 });
 syncFsBtn();
