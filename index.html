@@ -32,6 +32,37 @@
     color:var(--text);font-size:17px;cursor:pointer}
   .iconbtn:hover{background:var(--panel2)}
 
+  /* ---------- hamburger + navigation drawer ---------- */
+  .hambtn{position:fixed;top:14px;left:14px;width:46px;height:46px;z-index:70;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:5px;border-radius:12px;border:1px solid var(--line);
+    background:rgba(13,19,40,.92);cursor:pointer;box-shadow:0 8px 24px #0008}
+  .hambtn span{display:block;width:22px;height:3px;border-radius:2px;background:var(--text);transition:transform .25s,opacity .2s}
+  .hambtn.open span:nth-child(1){transform:translateY(8px) rotate(45deg)}
+  .hambtn.open span:nth-child(2){opacity:0}
+  .hambtn.open span:nth-child(3){transform:translateY(-8px) rotate(-45deg)}
+  .backdrop{position:fixed;inset:0;z-index:60;background:rgba(2,4,12,.5);opacity:0;pointer-events:none;transition:opacity .25s}
+  .backdrop.show{opacity:1;pointer-events:auto}
+  .drawer{position:fixed;top:70px;left:14px;width:238px;z-index:65;background:var(--panel);border:1px solid var(--line);
+    border-radius:16px;padding:12px;box-shadow:0 20px 50px #000a;opacity:0;visibility:hidden;transform:translateX(-14px);
+    transition:opacity .25s,transform .25s,visibility 0s .25s}
+  .drawer.open{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
+  .drawer-title{font-size:11px;letter-spacing:1.8px;color:var(--dim);font-weight:800;padding:4px 8px 10px}
+  .navitem{display:flex;width:100%;align-items:center;gap:10px;padding:12px 14px;margin-bottom:6px;border-radius:11px;
+    border:1px solid transparent;background:transparent;color:var(--text);font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;text-align:left}
+  .navitem:hover{background:var(--panel2);border-color:var(--line)}
+  .drawer-foot{border-top:1px solid var(--line);margin-top:8px;padding:12px 8px 4px;color:var(--dim);font-size:12.5px;text-align:center}
+  .mini-sig{font-family:'Segoe Script','Brush Script MT','Apple Chancery',cursive;font-size:19px;color:var(--cyan)}
+
+  /* ---------- about + signature credit ---------- */
+  .about{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px 20px 22px;text-align:center}
+  .about h3{font-size:20px;margin-bottom:8px}
+  .about p{color:var(--dim);font-size:14.5px;max-width:520px;margin:0 auto}
+  .creditlabel{margin-top:18px;font-size:10.5px;letter-spacing:2.5px;color:var(--dim);font-weight:800}
+  .signature{display:inline-block;margin-top:2px;font-family:'Segoe Script','Brush Script MT','Apple Chancery',cursive;
+    font-size:48px;line-height:1.15;color:transparent;background:linear-gradient(92deg,var(--cyan),var(--pink));
+    -webkit-background-clip:text;background-clip:text;transform:rotate(-4deg);padding:0 12px}
+  .creditsub{color:var(--dim);font-size:12.5px;margin-top:4px}
+
   /* ---------- stats bar ---------- */
   .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:12px}
   .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px;min-width:0}
@@ -130,6 +161,7 @@
 
   @media (max-width:680px){
     .stats{grid-template-columns:repeat(3,1fr)}
+    .topbar{padding-left:54px}
     .stage{aspect-ratio:auto;height:430px;max-height:none}
     #promptWord{font-size:19px}
     .keyboard .key{height:40px;font-size:13px}
@@ -138,6 +170,18 @@
 </style>
 </head>
 <body>
+<button id="hamburgerBtn" class="hambtn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="navDrawer">
+  <span></span><span></span><span></span>
+</button>
+<div id="drawerBackdrop" class="backdrop"></div>
+<nav id="navDrawer" class="drawer" aria-label="Main navigation" aria-hidden="true">
+  <div class="drawer-title">🧭 MENU</div>
+  <button class="navitem" data-nav="home">🏠 Home</button>
+  <button class="navitem" data-nav="play">🎮 Play Game</button>
+  <button class="navitem" data-nav="keyboard">⌨️ Typing Keyboard</button>
+  <button class="navitem" data-nav="about">ℹ️ About</button>
+  <div class="drawer-foot">Created by <span class="mini-sig">Nafi</span></div>
+</nav>
 <div class="wrap">
 
   <div class="topbar">
@@ -226,6 +270,14 @@
   <footer class="hints">
     <kbd>Esc</kbd> pause · <kbd>⌫</kbd> switch word · Type or tap the keys below · Longer words = more points!
   </footer>
+
+  <section class="about" id="about">
+    <h3>ℹ️ About</h3>
+    <p>Type Turret is a beginner-friendly typing improvement game. Play, practice, and type faster every day!</p>
+    <div class="creditlabel">CREATED BY</div>
+    <div class="signature">Nafi</div>
+    <div class="creditsub">Creator of Type Turret ❤️</div>
+  </section>
 </div>
 
 <script>
@@ -1016,6 +1068,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if(k === 'Escape'){
+    if(drawerOpen){ toggleDrawer(false); return; }
     if(state === 'playing' || state === 'paused'){ ensureAudio(); sfx.click(); togglePause(); }
     return;
   }
@@ -1058,6 +1111,35 @@ window.addEventListener('blur', () => { if(state === 'playing') togglePause(true
     }
   });
 })();
+
+// ---------- navigation drawer (hamburger menu, upper-left corner) ----------
+let drawerOpen = false;
+const drawerEl = $('navDrawer'), drawerBackdrop = $('drawerBackdrop'), hamburgerBtn = $('hamburgerBtn');
+function toggleDrawer(force){
+  drawerOpen = force !== undefined ? force : !drawerOpen;
+  drawerEl.classList.toggle('open', drawerOpen);
+  drawerBackdrop.classList.toggle('show', drawerOpen);
+  hamburgerBtn.classList.toggle('open', drawerOpen);
+  hamburgerBtn.setAttribute('aria-expanded', String(drawerOpen));
+  hamburgerBtn.setAttribute('aria-label', drawerOpen ? 'Close navigation menu' : 'Open navigation menu');
+  drawerEl.setAttribute('aria-hidden', String(!drawerOpen));
+}
+hamburgerBtn.addEventListener('click', () => { ensureAudio(); sfx.click(); toggleDrawer(); });
+drawerBackdrop.addEventListener('click', () => toggleDrawer(false));
+document.querySelectorAll('.navitem').forEach(item => {
+  item.addEventListener('click', () => {
+    ensureAudio(); sfx.click();
+    const action = item.dataset.nav;
+    toggleDrawer(false);
+    if(action === 'home'){ showMenu(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else if(action === 'play'){
+      $('stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if(state === 'menu' || state === 'gameover') startGame();
+    }
+    else if(action === 'keyboard'){ $('keyboard').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    else if(action === 'about'){ $('about').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  });
+});
 
 // ---------- buttons ----------
 function toggleMute(){
